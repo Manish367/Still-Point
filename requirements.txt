@@ -1,0 +1,7 @@
+pypdf>=5.0,<7.0
+python-dotenv>=1.0,<2.0
+groq>=1.7.0,<2.0.0
+fastapi>=0.115,<1.0
+uvicorn>=0.34,<1.0
+cohere>=5.16,<6.0
+qdrant-client>=1.15,<2.0

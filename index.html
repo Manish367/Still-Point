@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#111312" />
+    <title>Stillpoint — your knowledge, in focus</title>
+    <link rel="stylesheet" href="styles.css?v=6" />
+  </head>
+  <body>
+    <div class="ambient ambient-one"></div>
+    <div class="ambient ambient-two"></div>
+    <section class="auth-gate" id="authGate" aria-labelledby="authTitle">
+      <div class="auth-card glass">
+        <a class="brand auth-brand" href="#" aria-label="Stillpoint home">
+          <span class="brand-mark"><span></span><span></span><span></span></span>
+          <span class="brand-name">stillpoint<span class="brand-period">.</span></span>
+        </a>
+        <div class="auth-heading">
+          <div class="eyebrow"><span class="eyebrow-line"></span> YOUR KNOWLEDGE, IN FOCUS</div>
+          <h1 id="authTitle">Welcome back<span class="heading-accent">.</span></h1>
+          <p id="authDescription">Sign in to your private library.</p>
+        </div>
+        <div class="auth-tabs" role="tablist" aria-label="Account options">
+          <button type="button" class="auth-tab active" id="loginTab" role="tab" aria-selected="true">Sign in</button>
+          <button type="button" class="auth-tab" id="registerTab" role="tab" aria-selected="false">Create account</button>
+        </div>
+        <form class="auth-form" id="loginForm">
+          <label for="loginUsername">Username</label>
+          <input id="loginUsername" name="username" autocomplete="username" minlength="3" maxlength="32" required />
+          <label for="loginPassword">Password</label>
+          <input id="loginPassword" name="password" type="password" autocomplete="current-password" maxlength="128" required />
+          <button class="primary-button auth-submit" type="submit">Sign in <span>↗</span></button>
+        </form>
+        <form class="auth-form" id="registerForm" hidden>
+          <label for="registerUsername">Choose a username</label>
+          <input id="registerUsername" name="username" autocomplete="username" minlength="3" maxlength="32" pattern="(?:[A-Za-z0-9_]|-){3,32}" required />
+          <small>3-32 letters, numbers, underscores, or hyphens.</small>
+          <label for="registerPassword">Create a password</label>
+          <input id="registerPassword" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required />
+          <small>Use at least 12 characters. Your password is never sent to an AI provider.</small>
+          <button class="primary-button auth-submit" type="submit">Create account <span>↗</span></button>
+        </form>
+        <p class="auth-error" id="authError" role="alert" hidden></p>
+        <p class="auth-privacy">Your library is private to your account. Questions and relevant excerpts may be sent to configured AI providers to answer. Each account has a daily question limit and up to 512 KB of document text. Keep your password safe; password recovery is not available yet.</p>
+      </div>
+    </section>
+    <div class="app-shell" id="appShell" hidden>
+      <aside class="sidebar glass" id="sidebar">
+        <div class="brand-row">
+          <a class="brand" href="#" aria-label="Stillpoint home">
+            <span class="brand-mark"><span></span><span></span><span></span></span>
+            <span class="brand-name">stillpoint<span class="brand-period">.</span></span>
+          </a>
+          <button class="icon-button sidebar-toggle" id="sidebarToggle" aria-label="Collapse sidebar" title="Collapse sidebar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 7.5 12l7 7M8 12h12" /></svg>
+          </button>
+        </div>
+
+        <div class="workspace-switch">
+          <span class="workspace-glyph">S</span>
+          <span class="workspace-copy"><strong>My library</strong><small>Private to your account</small></span>
+        </div>
+
+        <div class="side-label">WORKSPACE</div>
+        <nav class="main-nav" aria-label="Main navigation">
+          <button class="nav-item active" data-view="ask">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v9a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4.5a2.5 2.5 0 0 1-1-2Z" /><path d="M8 8h8M8 12h5" /></svg>
+            <span>Ask your library</span><kbd>⌘ K</kbd>
+          </button>
+          <button class="nav-item" data-view="library">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H20v15H5.5A1.5 1.5 0 0 1 4 17.5zM4 7h16M8 4v3" /><path d="M8 11h8M8 14h5" /></svg>
+            <span>Knowledge library</span><span class="nav-count" id="navDocCount">0</span>
+          </button>
+          <button class="nav-item" data-view="activity">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16" /><path d="m7 15 4-4 3 2 5-6" /><circle cx="19" cy="7" r="1" /></svg>
+            <span>Activity</span>
+          </button>
+        </nav>
+
+        <div class="side-label recent-label"><span>RECENT THREADS</span><button class="tiny-icon" id="newChat" title="New conversation">+</button></div>
+        <div class="thread-list" id="threadList"></div>
+
+        <div class="sidebar-spacer"></div>
+        <div class="storage-card">
+          <div class="storage-head"><span class="storage-dot"></span><span>Private account storage</span><span class="local-pill">PRIVATE</span></div>
+          <div class="storage-meter"><span id="storageMeter"></span></div>
+          <div class="storage-foot"><span id="storageSummary">0 documents</span><span>Scoped to this account</span></div>
+        </div>
+      </aside>
+
+      <main class="main-area">
+        <header class="topbar">
+          <div class="mobile-brand"><span class="brand-mark"><span></span><span></span><span></span></span><span>stillpoint<span class="brand-period">.</span></span></div>
+          <div class="breadcrumbs"><span>Stillpoint</span><span class="crumb-slash">/</span><strong id="breadcrumbCurrent">Ask your library</strong></div>
+          <div class="top-actions">
+            <span class="account-name" id="accountName"></span>
+            <button class="signout-button" id="logoutButton" type="button">Sign out</button>
+            <button class="search-trigger" id="searchTrigger">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
+              <span>Search anything</span><kbd>⌘ /</kbd>
+            </button>
+            <button class="icon-button theme-toggle" id="themeToggle" aria-label="Switch to light mode" title="Toggle appearance">
+              <svg class="sun-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></svg>
+              <svg class="moon-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.1A8.5 8.5 0 0 1 8.9 3.8 8.7 8.7 0 1 0 20.2 15.1Z" /></svg>
+            </button>
+          </div>
+        </header>
+
+        <section class="view-panel active" id="askView">
+          <div class="hero-copy">
+            <div class="eyebrow"><span class="eyebrow-line"></span> YOUR KNOWLEDGE, IN FOCUS</div>
+            <h1>Good afternoon<span class="heading-comma">,</span><br /><span class="heading-accent" id="decodeHeading">Manish.</span></h1>
+            <p class="hero-subtitle">A little clarity, from everything you’ve collected.</p>
+            <div class="hero-meta">
+              <span class="privacy-indicator"><span class="pulse-dot"></span> Private account library</span>
+              <span class="meta-divider"></span>
+              <span id="sourceMeta">Your library is ready when you are</span>
+            </div>
+          </div>
+
+          <div class="assistant-layout">
+            <section class="conversation-column">
+              <div class="conversation-card glass" id="conversationCard">
+                <div class="conversation-top">
+                  <div class="assistant-identity">
+                    <span class="assistant-orb"><span></span></span>
+                    <div><strong>Stillpoint assistant</strong><small>Answers grounded in your sources</small></div>
+                  </div>
+                  <div class="conversation-actions">
+                    <button class="icon-button" id="expandConversation" aria-label="Expand conversation" title="Expand conversation">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4m0-4 6 6m6 10h4v-4m0 4-6-6M20 8V4h-4m4 0-6 6M4 16v4h4m-4 0 6-6" /></svg>
+                    </button>
+                    <button class="icon-button" id="conversationMenuButton" aria-label="Conversation options" title="Conversation options">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></svg>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="message-area" id="messageArea" aria-live="polite">
+                  <div class="welcome-message">
+                    <div class="welcome-symbol"><span>✳</span></div>
+                    <div class="welcome-copy">
+                      <div class="message-kicker">A THOUGHTFUL PLACE TO BEGIN</div>
+                      <h2>What would you like<br />to understand?</h2>
+                      <p>Your library and history are private to your account. Questions, recent chat, and relevant excerpts may be sent to configured AI providers to answer.</p>
+                    </div>
+                  </div>
+                  <div class="prompt-carousel-wrap">
+                    <div class="prompt-carousel" id="promptCarousel">
+                      <button class="prompt-card" data-prompt="What are the key ideas in my notes?"><span class="prompt-icon lavender">✳</span><span>Find key ideas<span class="prompt-caption">Bring related notes together</span></span><span class="prompt-arrow">↗</span></button>
+                      <button class="prompt-card" data-prompt="What should I remember from my documents?"><span class="prompt-icon peach">⌁</span><span>Recall the important bits<span class="prompt-caption">A quick, grounded refresher</span></span><span class="prompt-arrow">↗</span></button>
+                      <button class="prompt-card" data-prompt="Show me the most useful things in my library."><span class="prompt-icon mint">◌</span><span>Explore my library<span class="prompt-caption">See what you’ve collected</span></span><span class="prompt-arrow">↗</span></button>
+                    </div>
+                    <div class="carousel-dots"><span class="active"></span><span></span><span></span></div>
+                  </div>
+                </div>
+
+                <form class="composer" id="chatForm">
+                  <div class="composer-inner">
+                    <textarea id="chatInput" rows="1" placeholder="Ask something about your knowledge..." aria-label="Ask a question"></textarea>
+                    <div class="composer-bottom">
+                      <div class="composer-tools">
+                        <button class="composer-tool" type="button" id="attachButton" title="Add a local document, including PDF">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-7-7h14" /></svg><span>Add to library</span>
+                        </button>
+                        <span class="composer-separator"></span>
+                        <label class="source-scope-label" for="sourceScope">Ask about</label>
+                        <select id="sourceScope" aria-label="Choose a source to search">
+                          <option value="">All sources</option>
+                        </select>
+                      </div>
+                      <button class="send-button magnetic" type="submit" id="sendButton" aria-label="Send question">
+                        <span class="send-label">Ask</span>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
+                        <span class="send-progress"></span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="composer-footnote"><span>Your question, recent chat, and relevant excerpts may be sent to configured AI providers</span><span>Enter to ask · Shift + Enter for a new line</span></div>
+                </form>
+              </div>
+              <div class="below-note"><span class="sparkle">✳</span> Your library stays here; relevant text may be sent to configured AI providers for answers.</div>
+            </section>
+
+            <aside class="insights-column">
+              <div class="insights-heading"><div><span class="eyebrow">YOUR SPACE</span><h3>Library pulse</h3></div><button class="tiny-icon" id="insightsMenu" aria-label="More library options">···</button></div>
+              <div class="pulse-card glass">
+                <div class="pulse-card-top"><span class="pulse-card-label">YOUR COLLECTION</span><button class="heart-button" id="heartButton" aria-label="Favorite library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.7c0 5-8.8 10-8.8 10s-8.8-5-8.8-10a4.7 4.7 0 0 1 8.8-2.2 4.7 4.7 0 0 1 8.8 2.2Z" /></svg></button></div>
+                <div class="pulse-number-row"><strong class="odometer" data-value="0" id="odometer">0</strong><span>sources</span></div>
+                <div class="pulse-chart" aria-label="Local library activity chart"><div class="chart-grid"></div><svg viewBox="0 0 300 65" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#b5a2ff" stop-opacity=".24" /><stop offset="1" stop-color="#b5a2ff" stop-opacity="0" /></linearGradient></defs><path class="chart-area" d="M0 50 C22 48 28 37 48 41 S77 50 96 31 S130 34 145 29 S171 38 193 21 S218 29 235 18 S267 30 300 7 V65 H0Z" /><path class="chart-line" d="M0 50 C22 48 28 37 48 41 S77 50 96 31 S130 34 145 29 S171 38 193 21 S218 29 235 18 S267 30 300 7" /></svg></div>
+                <div class="chart-labels"><span>JUST STARTING</span><span>GROWING AT YOUR PACE</span></div>
+              </div>
+
+              <div class="source-heading"><div><h3>Recent sources</h3><span id="recentSourceCount">Nothing added yet</span></div><button class="text-button" data-view-link="library">View all <span>↗</span></button></div>
+              <div class="source-list" id="sourceList">
+                <div class="empty-sources"><div class="empty-file-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h8l4 4v13H6zM14 4v4h4M9 13h6m-6 3h4" /></svg></div><strong>Your library is a blank page</strong><span>Add a TXT, Markdown, CSV, or PDF file to get started.</span><button class="subtle-button" id="emptyAddButton">Choose a file <span>↗</span></button></div>
+              </div>
+
+              <div class="local-card">
+                <div class="local-card-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.7 2.9 8.1 7 10 4.1-1.9 7-5.3 7-10V6z" /><path d="m9 12 2 2 4-4" /></svg></div>
+                <div><strong>Private library</strong><span>Your files and history are scoped to this account.<br />Relevant text may go to enabled AI providers.</span></div>
+                <span class="privacy-check"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 4 4 8-8" /></svg></span>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="view-panel secondary-view" id="libraryView">
+          <div class="secondary-header">
+            <div><div class="eyebrow"><span class="eyebrow-line"></span> YOUR KNOWLEDGE, IN FOCUS</div><h1>Your library<span class="heading-accent">.</span></h1><p>Every note, close at hand. Private to your account.</p></div>
+            <button class="primary-button magnetic" id="libraryAddButton"><span>＋</span> Add files</button>
+          </div>
+          <div class="library-toolbar glass">
+            <div class="library-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg><input id="librarySearch" placeholder="Search your sources..." aria-label="Search sources" /></div>
+            <div class="filter-pills" id="filterPills"><button class="filter-pill active" data-filter="all">All <span id="allFilterCount">0</span></button><button class="filter-pill" data-filter="favorite">Favorites</button><button class="filter-pill" data-filter="recent">Recently added</button></div>
+          </div>
+          <div class="library-summary"><span id="librarySummary">0 sources in your private library</span><button class="view-mode" id="viewModeButton" title="Toggle view density"><span class="view-dots">⠿</span> Comfortable</button></div>
+          <div class="library-grid" id="libraryGrid"></div>
+          <div class="library-dropzone" id="libraryDropzone"><span class="drop-icon">↧</span><span>Drop a text or Markdown file here to add it to your private library</span></div>
+        </section>
+
+        <section class="view-panel secondary-view" id="activityView">
+          <div class="secondary-header">
+            <div><div class="eyebrow"><span class="eyebrow-line"></span> A QUIET RECORD</div><h1>Your activity<span class="heading-accent">.</span></h1><p>A private history of the questions you’ve explored.</p></div>
+            <button class="subtle-button" id="clearHistoryButton">Clear history <span>⌫</span></button>
+          </div>
+          <div class="activity-card glass" id="activityList"></div>
+        </section>
+
+        <footer class="app-footer"><span>STILLPOINT <span class="footer-dot">·</span> BUILT FOR QUIET CLARITY</span><span><span class="footer-status"></span> Local storage active</span></footer>
+      </main>
+    </div>
+
+    <input type="file" id="fileInput" accept=".txt,.md,.markdown,.csv,.pdf,text/plain,text/markdown,text/csv,application/pdf" multiple hidden />
+    <div class="search-overlay" id="searchOverlay" aria-hidden="true">
+      <div class="search-backdrop"></div>
+      <div class="search-dialog glass" role="dialog" aria-modal="true" aria-label="Search your workspace">
+        <div class="search-dialog-input"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg><input id="globalSearch" placeholder="Search your library and conversations..." autocomplete="off" /><kbd>ESC</kbd></div>
+        <div class="search-results" id="searchResults"><div class="search-hint"><span class="hint-key">↵</span> Search your private sources and conversations</div></div>
+        <div class="search-dialog-foot"><span><span class="tiny-lock">⌑</span> Only you can access this library</span><span><kbd>↑</kbd><kbd>↓</kbd> to navigate</span></div>
+      </div>
+    </div>
+    <div class="context-menu glass" id="contextMenu" role="menu"></div>
+    <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+    <div class="modal-layer" id="modalLayer" aria-hidden="true">
+      <div class="confirm-modal glass" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+        <button class="icon-button modal-close" id="modalClose" aria-label="Close dialog">×</button>
+        <div class="modal-symbol">⌑</div><div class="eyebrow">JUST CHECKING</div>
+        <h2 id="confirmTitle">Clear your history?</h2><p id="confirmCopy">This will remove saved conversations from your account. Your documents will stay in your library.</p>
+        <div class="hold-track" id="holdTrack"><button id="holdButton" class="hold-button"><span class="hold-fill"></span><span class="hold-label">Press and hold to confirm</span><span class="hold-arrow">→</span></button></div>
+        <button class="modal-cancel" id="modalCancel">Keep my history</button>
+      </div>
+    </div>
+    <script src="app.js?v=9"></script>
+  </body>
+</html>

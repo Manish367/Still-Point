@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: stillpoint
+    runtime: docker
+    plan: 0.5c-512mb
+    healthCheckPath: /api/health
+    disk:
+      name: stillpoint-data
+      mountPath: /app/data
+      sizeGB: 1
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: COHERE_API_KEY
+        sync: false

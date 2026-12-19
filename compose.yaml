@@ -1,0 +1,27 @@
+services:
+  app:
+    build: .
+    env_file:
+      - .env
+    environment:
+      APP_ENV: development
+      SESSION_COOKIE_SECURE: "false"
+      TRUST_PROXY_HEADERS: "false"
+      PORT: "8765"
+      QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
+      QDRANT_API_KEY: ${QDRANT_API_KEY:-}
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - stillpoint-data:/app/data
+    depends_on:
+      - qdrant
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    volumes:
+      - qdrant-data:/qdrant/storage
+
+volumes:
+  stillpoint-data:
+  qdrant-data:
