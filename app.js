@@ -1,7 +1,23 @@
 (() => {
   "use strict";
 
-  const emptyState = { documents: [], conversations: [], activeConversationId: null, favoriteLibrary: false, theme: "dark", compact: false };
+  const colorSchemeMedia = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
+  const emptyState = { documents: [], conversations: [], activeConversationId: null, favoriteLibrary: false, theme: "system", compact: false };
+
+  function resolvedTheme(preference = state.theme) {
+    if (preference === "light" || preference === "dark") return preference;
+    return colorSchemeMedia && colorSchemeMedia.matches ? "light" : "dark";
+  }
+
+  function applyTheme(preference = state.theme) {
+    const active = resolvedTheme(preference);
+    document.documentElement.dataset.theme = active;
+    document.body.classList.toggle("light-theme", active === "light");
+    document.body.classList.toggle("dark-theme", active === "dark");
+    const button = $("#themeToggle");
+    if (button) button.setAttribute("aria-label", `Switch to ${active === "dark" ? "light" : "dark"} mode`);
+    return active;
+  }
   const MAX_ACCOUNT_DOCUMENTS = 50;
   const MAX_ACCOUNT_DOCUMENT_TEXT_BYTES = 512 * 1024;
   let state = structuredCopy(emptyState);
@@ -760,18 +776,18 @@
     const rect = button.getBoundingClientRect();
     const x = rect.left + rect.width / 2;
     const y = rect.top + rect.height / 2;
-    const next = state.theme === "dark" ? "light" : "dark";
+    const current = resolvedTheme(state.theme);
+    const next = current === "dark" ? "light" : "dark";
     const wipe = document.createElement("div");
     wipe.className = `theme-wipe${next === "dark" ? " reverse" : ""}`;
     wipe.style.setProperty("--wipe-x", `${(x / window.innerWidth) * 100}%`);
     wipe.style.setProperty("--wipe-y", `${(y / window.innerHeight) * 100}%`);
-    wipe.style.setProperty("--wipe-color", next === "light" ? "#f1f0eb" : "#111312");
+    wipe.style.setProperty("--wipe-color", next === "light" ? "#f6f4ef" : "#0d0f12");
     document.body.append(wipe);
     button.disabled = true;
     window.setTimeout(() => {
       state.theme = next;
-      document.body.classList.toggle("light-theme", next === "light");
-      button.setAttribute("aria-label", `Switch to ${next === "dark" ? "light" : "dark"} mode`);
+      applyTheme(next);
       saveState();
     }, 260);
     window.setTimeout(() => {
@@ -1103,8 +1119,7 @@
       bindEvents();
       workspaceEventsBound = true;
     }
-    document.body.classList.toggle("light-theme", state.theme === "light");
-    $("#themeToggle").setAttribute("aria-label", `Switch to ${state.theme === "dark" ? "light" : "dark"} mode`);
+    applyTheme(state.theme);
     $("#heartButton").classList.toggle("liked", !!state.favoriteLibrary);
     $("#viewModeButton").innerHTML = `<span class="view-dots">⠿</span> ${state.compact ? "Compact" : "Comfortable"}`;
     renderThreads();
@@ -1119,6 +1134,14 @@
   }
 
   async function init() {
+    applyTheme("system");
+    if (colorSchemeMedia) {
+      const handleSchemeChange = () => {
+        if (!currentUser || state.theme === "system") applyTheme(currentUser ? state.theme : "system");
+      };
+      if (colorSchemeMedia.addEventListener) colorSchemeMedia.addEventListener("change", handleSchemeChange);
+      else if (colorSchemeMedia.addListener) colorSchemeMedia.addListener(handleSchemeChange);
+    }
     bindAuthEvents();
     try {
       const response = await fetch("/api/auth/me", { cache: "no-store" });
