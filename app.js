@@ -330,7 +330,10 @@
     let passwordAttempts = 0;
     while (true) {
       const headers = { "Content-Type": "application/pdf" };
-      if (password !== null) headers["X-PDF-Password"] = password;
+      if (password !== null) {
+        headers["X-PDF-Password"] = encodeURIComponent(password);
+        headers["X-PDF-Password-Encoding"] = "uri";
+      }
       const response = await fetch(`/api/pdf-text?filename=${encodeURIComponent(file.name)}`, {
         method: "POST",
         headers,

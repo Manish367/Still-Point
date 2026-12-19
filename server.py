@@ -787,7 +787,7 @@ def public_ai_error(error):
     return "The assistant couldn't answer right now. Please try again later."
 
 
-def _ocr_pdf_pages(pdf_data, page_indexes):
+def _ocr_pdf_pages(pdf_data, page_indexes, password=None):
     try:
         import pypdfium2 as pdfium
         import pytesseract
@@ -798,7 +798,7 @@ def _ocr_pdf_pages(pdf_data, page_indexes):
 
     started_at = time.monotonic()
     try:
-        document = pdfium.PdfDocument(pdf_data)
+        document = pdfium.PdfDocument(pdf_data, password=password)
     except (OSError, RuntimeError, ValueError) as error:
         raise PDFSupportError("OCR could not open this PDF.") from error
 
@@ -913,7 +913,11 @@ def extract_pdf_text(pdf_data, password=None):
                 raise ValueError(
                     f"OCR is limited to {MAX_OCR_PAGES} pages that need recognition per PDF."
                 )
-            recognized_pages = _ocr_pdf_pages(pdf_data, ocr_page_indexes)
+            recognized_pages = _ocr_pdf_pages(
+                pdf_data,
+                ocr_page_indexes,
+                password=password,
+            )
             for page_index, extracted in zip(ocr_page_indexes, recognized_pages):
                 total_bytes += len(extracted.encode("utf-8"))
                 if total_bytes > MAX_EXTRACTED_TEXT_BYTES:

@@ -231,6 +231,21 @@ def revoke_session(database_path: Path, token):
             )
 
 
+def rate_limit_allowed(database_path: Path, key, limit, window_seconds):
+    now = int(time.time())
+    with closing(_connect(database_path)) as connection:
+        row = connection.execute(
+            """
+            SELECT window_started, request_count
+            FROM auth_rate_limits WHERE bucket_key = ?
+            """,
+            (key,),
+        ).fetchone()
+    if row is None or now - row[0] >= window_seconds:
+        return True
+    return row[1] < limit
+
+
 def consume_rate_limit(database_path: Path, key, limit, window_seconds):
     now = int(time.time())
     with closing(_connect(database_path)) as connection:

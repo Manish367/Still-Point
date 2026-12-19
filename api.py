@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from threading import BoundedSemaphore, Lock
 from time import monotonic
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -27,7 +27,18 @@ SESSION_COOKIE_SECURE = os.getenv(
 CLIENT_REQUEST_WINDOW_SECONDS = 60
 MAX_CLIENT_REQUESTS_PER_WINDOW = 120
 MAX_TRACKED_CLIENTS = 4096
-MAX_CONCURRENT_PDF_REQUESTS = 2
+def _env_positive_int(name, default):
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        return default
+    return max(1, value)
+
+
+MAX_CONCURRENT_PDF_REQUESTS = _env_positive_int("MAX_CONCURRENT_PDF_REQUESTS", 2)
 _client_request_lock = Lock()
 _client_request_windows = OrderedDict()
 _last_client_request_cleanup = 0.0
@@ -453,10 +464,15 @@ async def pdf_text(request: Request, filename: str = "document.pdf"):
     if not check_same_origin(request):
         return JSONResponse(status_code=403, content={"error": "Cross-origin request rejected."})
     user = current_user(request)
-    if not core.auth.consume_rate_limit(
+    if not core.auth.rate_limit_allowed(
         core.DATABASE,
         rate_bucket("pdf-user", user["id"]),
         limit=20,
+        window_seconds=3600,
+    ) or not core.auth.consume_rate_limit(
+        core.DATABASE,
+        rate_bucket("pdf-attempt", user["id"]),
+        limit=60,
         window_seconds=3600,
     ):
         return JSONResponse(
@@ -464,16 +480,41 @@ async def pdf_text(request: Request, filename: str = "document.pdf"):
             content={"error": "Too many PDF imports. Try again later."},
         )
     password = request.headers.get("x-pdf-password")
-    if password is not None and len(password) > core.MAX_PDF_PASSWORD_LENGTH:
+    password_encoding = request.headers.get("x-pdf-password-encoding", "").strip().casefold()
+    if password_encoding not in {"", "uri"}:
         return JSONResponse(
             status_code=400,
-            content={
-                "error": (
-                    "PDF passwords are limited to "
-                    f"{core.MAX_PDF_PASSWORD_LENGTH} characters."
-                )
-            },
+            content={"error": "Unsupported PDF password encoding."},
         )
+    if password is not None:
+        if password_encoding == "uri":
+            if len(password) > core.MAX_PDF_PASSWORD_LENGTH * 12:
+                return JSONResponse(
+                    status_code=400,
+                    content={
+                        "error": (
+                            "PDF passwords are limited to "
+                            f"{core.MAX_PDF_PASSWORD_LENGTH} characters."
+                        )
+                    },
+                )
+            try:
+                password = unquote(password, encoding="utf-8", errors="strict")
+            except UnicodeDecodeError:
+                return JSONResponse(
+                    status_code=400,
+                    content={"error": "PDF password header is not valid UTF-8."},
+                )
+        if len(password) > core.MAX_PDF_PASSWORD_LENGTH:
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "error": (
+                        "PDF passwords are limited to "
+                        f"{core.MAX_PDF_PASSWORD_LENGTH} characters."
+                    )
+                },
+            )
     pdf_too_large_message = "PDF must be between 1 byte and 20 MB."
     body, error_response = await read_limited_body(
         request,
@@ -519,10 +560,22 @@ async def pdf_text(request: Request, filename: str = "document.pdf"):
     except core.PDFSupportError as error:
         return JSONResponse(status_code=503, content={"error": str(error)})
     except ValueError as error:
+        core.auth.consume_rate_limit(
+            core.DATABASE,
+            rate_bucket("pdf-user", user["id"]),
+            limit=20,
+            window_seconds=3600,
+        )
         return JSONResponse(
             status_code=422,
             content={"error": f"Could not read this PDF: {error}"},
         )
+    core.auth.consume_rate_limit(
+        core.DATABASE,
+        rate_bucket("pdf-user", user["id"]),
+        limit=20,
+        window_seconds=3600,
+    )
     return {"name": filename, "text": text, "pages": pages}
 
 

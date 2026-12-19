@@ -636,6 +636,55 @@ class PDFTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "too large to OCR safely"):
                 server._ocr_pdf_pages(b"pdf", [0])
 
+    def test_encrypted_scanned_pdf_passes_password_to_pdfium(self):
+        writer = PdfWriter()
+        writer.add_blank_page(width=72, height=72)
+        writer.encrypt("pdf-secret")
+        pdf = io.BytesIO()
+        writer.write(pdf)
+        pdf_data = pdf.getvalue()
+
+        class FakeImage:
+            def close(self):
+                pass
+
+        class FakeBitmap:
+            def to_pil(self):
+                return FakeImage()
+
+            def close(self):
+                pass
+
+        class FakePage:
+            def get_size(self):
+                return 72, 72
+
+            def render(self, **kwargs):
+                return FakeBitmap()
+
+            def close(self):
+                pass
+
+        class FakeDocument:
+            def get_page(self, page_index):
+                return FakePage()
+
+            def close(self):
+                pass
+
+        with (
+            patch("pypdfium2.PdfDocument", return_value=FakeDocument()) as pdf_doc,
+            patch(
+                "pytesseract.image_to_string",
+                return_value="Encrypted scan text.",
+            ),
+        ):
+            text, pages = server.extract_pdf_text(pdf_data, password="pdf-secret")
+
+        self.assertEqual(pages, 1)
+        self.assertEqual(text, "Encrypted scan text.")
+        pdf_doc.assert_called_once_with(pdf_data, password="pdf-secret")
+
 
 if __name__ == "__main__":
     unittest.main()

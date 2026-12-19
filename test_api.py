@@ -368,6 +368,98 @@ class FastAPITests(unittest.TestCase):
             password="private-secret",
         )
 
+    def test_pdf_endpoint_decodes_uri_encoded_unicode_password(self):
+        from urllib.parse import quote
+
+        unicode_password = "pässwörd-🔒"
+        with patch(
+            "api.core.extract_pdf_text",
+            return_value=("PDF text", 1),
+        ) as extract_pdf_text:
+            response = self.client.post(
+                "/api/pdf-text?filename=private.pdf",
+                content=b"%PDF",
+                headers={
+                    "Content-Type": "application/pdf",
+                    "X-PDF-Password": quote(unicode_password, safe=""),
+                    "X-PDF-Password-Encoding": "uri",
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        extract_pdf_text.assert_called_once_with(
+            b"%PDF",
+            password=unicode_password,
+        )
+
+    def test_pdf_endpoint_rejects_invalid_password_encoding(self):
+        bad_scheme = self.client.post(
+            "/api/pdf-text?filename=private.pdf",
+            content=b"%PDF",
+            headers={
+                "Content-Type": "application/pdf",
+                "X-PDF-Password": "abc",
+                "X-PDF-Password-Encoding": "base64",
+            },
+        )
+        bad_utf8 = self.client.post(
+            "/api/pdf-text?filename=private.pdf",
+            content=b"%PDF",
+            headers={
+                "Content-Type": "application/pdf",
+                "X-PDF-Password": "%FF%FE",
+                "X-PDF-Password-Encoding": "uri",
+            },
+        )
+
+        self.assertEqual(bad_scheme.status_code, 400)
+        self.assertEqual(bad_utf8.status_code, 400)
+
+    def test_pdf_password_prompts_do_not_consume_import_quota(self):
+        with patch(
+            "api.core.extract_pdf_text",
+            side_effect=core.PDFPasswordRequiredError,
+        ):
+            for _ in range(21):
+                response = self.client.post(
+                    "/api/pdf-text?filename=private.pdf",
+                    content=b"%PDF",
+                    headers={"Content-Type": "application/pdf"},
+                )
+                self.assertEqual(response.status_code, 401)
+
+        with patch(
+            "api.core.extract_pdf_text",
+            return_value=("PDF text", 1),
+        ):
+            response = self.client.post(
+                "/api/pdf-text?filename=private.pdf",
+                content=b"%PDF",
+                headers={
+                    "Content-Type": "application/pdf",
+                    "X-PDF-Password": "secret",
+                },
+            )
+            self.assertEqual(response.status_code, 200)
+
+        with patch(
+            "api.core.extract_pdf_text",
+            return_value=("PDF text", 1),
+        ):
+            for _ in range(19):
+                response = self.client.post(
+                    "/api/pdf-text?filename=private.pdf",
+                    content=b"%PDF",
+                    headers={"Content-Type": "application/pdf"},
+                )
+                self.assertEqual(response.status_code, 200)
+            blocked = self.client.post(
+                "/api/pdf-text?filename=private.pdf",
+                content=b"%PDF",
+                headers={"Content-Type": "application/pdf"},
+            )
+            self.assertEqual(blocked.status_code, 429)
+
 
 if __name__ == "__main__":
     unittest.main()
