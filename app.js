@@ -15,6 +15,7 @@
   let holdTimer = null;
   let holdActive = false;
   let pendingAction = null;
+  let pdfPasswordDialogResolve = null;
   let swipeStart = null;
 
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -299,6 +300,65 @@
     $("#fileInput").click();
   }
 
+  function closePdfPasswordDialog(password) {
+    const resolve = pdfPasswordDialogResolve;
+    if (!resolve) return;
+    pdfPasswordDialogResolve = null;
+    $("#pdfPasswordLayer").classList.remove("open");
+    $("#pdfPasswordLayer").setAttribute("aria-hidden", "true");
+    $("#pdfPasswordInput").value = "";
+    resolve(password);
+  }
+
+  function requestPdfPassword(fileName, incorrect = false) {
+    const layer = $("#pdfPasswordLayer");
+    $("#pdfPasswordTitle").textContent = incorrect
+      ? "That password didn't work."
+      : "Unlock this PDF.";
+    $("#pdfPasswordCopy").textContent = `Enter the password for ${fileName}. It will only be used for this import.`;
+    $("#pdfPasswordInput").value = "";
+    layer.classList.add("open");
+    layer.setAttribute("aria-hidden", "false");
+    $("#pdfPasswordInput").focus();
+    return new Promise((resolve) => {
+      pdfPasswordDialogResolve = resolve;
+    });
+  }
+
+  async function extractPdfFile(file) {
+    let password = null;
+    let passwordAttempts = 0;
+    while (true) {
+      const headers = { "Content-Type": "application/pdf" };
+      if (password !== null) headers["X-PDF-Password"] = password;
+      const response = await fetch(`/api/pdf-text?filename=${encodeURIComponent(file.name)}`, {
+        method: "POST",
+        headers,
+        body: file,
+      });
+      const result = await response.json();
+      if (
+        result.code === "pdf_password_required"
+        || result.code === "pdf_password_incorrect"
+      ) {
+        if (passwordAttempts >= 3) {
+          throw new Error("Too many incorrect password attempts for this PDF.");
+        }
+        password = await requestPdfPassword(
+          file.name,
+          result.code === "pdf_password_incorrect",
+        );
+        if (password === null) return null;
+        passwordAttempts += 1;
+        continue;
+      }
+      if (!response.ok) {
+        throw new Error(result.error || `PDF extraction failed with HTTP ${response.status}.`);
+      }
+      return result.text;
+    }
+  }
+
   async function importFiles(fileList) {
     const files = Array.from(fileList || []);
     if (!files.length) return;
@@ -314,14 +374,11 @@
         let text;
         if (/\.pdf$/i.test(file.name)) {
           if (file.size > 20 * 1024 * 1024) throw new Error("PDFs must be smaller than 20 MB.");
-          const response = await fetch(`/api/pdf-text?filename=${encodeURIComponent(file.name)}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/pdf" },
-            body: file,
-          });
-          const result = await response.json();
-          if (!response.ok) throw new Error(result.error || `PDF extraction failed with HTTP ${response.status}.`);
-          text = result.text;
+          text = await extractPdfFile(file);
+          if (text === null) {
+            toast(`${file.name} import canceled.`);
+            continue;
+          }
         } else {
           text = await file.text();
         }
@@ -335,7 +392,10 @@
         toast(`Could not read ${file.name}: ${error.message}`, "error");
       }
     }
-    if (!imported.length) return;
+    if (!imported.length) {
+      $("#fileInput").value = "";
+      return;
+    }
     const encoder = new TextEncoder();
     const storedTextBytes = state.documents.reduce(
       (total, doc) => total + encoder.encode(doc.text || "").length,
@@ -837,6 +897,15 @@
       $("#messageArea").innerHTML = initialWelcome();
       toast("History cleared from your account.");
     }));
+    $("#pdfPasswordForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      closePdfPasswordDialog($("#pdfPasswordInput").value);
+    });
+    $("#pdfPasswordClose").addEventListener("click", () => closePdfPasswordDialog(null));
+    $("#pdfPasswordCancel").addEventListener("click", () => closePdfPasswordDialog(null));
+    $("#pdfPasswordLayer").addEventListener("click", (event) => {
+      if (event.target === $("#pdfPasswordLayer")) closePdfPasswordDialog(null);
+    });
     $("#modalClose").addEventListener("click", closeConfirm);
     $("#modalCancel").addEventListener("click", closeConfirm);
     $("#modalLayer").addEventListener("click", (event) => { if (event.target === $("#modalLayer")) closeConfirm(); });
@@ -898,7 +967,8 @@
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); openSearch(); }
       if ((event.metaKey || event.ctrlKey) && event.key === "/") { event.preventDefault(); openSearch(); }
       if (event.key === "Escape") {
-        if ($("#searchOverlay").classList.contains("open")) closeSearch();
+        if (pdfPasswordDialogResolve) closePdfPasswordDialog(null);
+        else if ($("#searchOverlay").classList.contains("open")) closeSearch();
         else if ($("#modalLayer").classList.contains("open")) closeConfirm();
         else closeContextMenu();
         $("#conversationCard").classList.remove("expanded");

@@ -5,6 +5,7 @@ import math
 import os
 import re
 import sqlite3
+import subprocess
 import time
 import urllib.error
 import urllib.request
@@ -38,6 +39,12 @@ MAX_USER_DOCUMENT_TEXT_BYTES = 512 * 1024
 MAX_USER_DOCUMENTS = 50
 MAX_PDF_BYTES = 20 * 1024 * 1024
 MAX_PDF_PAGES = 500
+MAX_OCR_PAGES = 20
+OCR_RENDER_SCALE = 1.5
+MAX_OCR_IMAGE_PIXELS = 8_000_000
+OCR_PAGE_TIMEOUT_SECONDS = 5
+OCR_DOCUMENT_TIMEOUT_SECONDS = 30
+MAX_PDF_PASSWORD_LENGTH = 256
 MAX_EXTRACTED_TEXT_BYTES = 16 * 1024 * 1024
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip()
@@ -81,6 +88,14 @@ class AIProviderError(Exception):
 
 
 class PDFSupportError(Exception):
+    pass
+
+
+class PDFPasswordRequiredError(Exception):
+    pass
+
+
+class PDFPasswordError(Exception):
     pass
 
 
@@ -772,7 +787,89 @@ def public_ai_error(error):
     return "The assistant couldn't answer right now. Please try again later."
 
 
-def extract_pdf_text(pdf_data):
+def _ocr_pdf_pages(pdf_data, page_indexes):
+    try:
+        import pypdfium2 as pdfium
+        import pytesseract
+    except ImportError as error:
+        raise PDFSupportError(
+            "OCR support is unavailable. Install the PDFium and pytesseract packages."
+        ) from error
+
+    started_at = time.monotonic()
+    try:
+        document = pdfium.PdfDocument(pdf_data)
+    except (OSError, RuntimeError, ValueError) as error:
+        raise PDFSupportError("OCR could not open this PDF.") from error
+
+    extracted_pages = []
+    try:
+        for page_index in page_indexes:
+            remaining_seconds = OCR_DOCUMENT_TIMEOUT_SECONDS - (
+                time.monotonic() - started_at
+            )
+            if remaining_seconds <= 0:
+                raise ValueError(
+                    "OCR took too long. Split the PDF into smaller files and try again."
+                )
+
+            page = document.get_page(page_index)
+            try:
+                width, height = page.get_size()
+                if (
+                    not math.isfinite(width)
+                    or not math.isfinite(height)
+                    or width <= 0
+                    or height <= 0
+                    or width * OCR_RENDER_SCALE * height * OCR_RENDER_SCALE
+                    > MAX_OCR_IMAGE_PIXELS
+                ):
+                    raise ValueError(
+                        "A PDF page is too large to OCR safely. Resize it and try again."
+                    )
+                bitmap = None
+                image = None
+                try:
+                    bitmap = page.render(scale=OCR_RENDER_SCALE)
+                    image = bitmap.to_pil()
+                    extracted = pytesseract.image_to_string(
+                        image,
+                        lang="eng",
+                        config="--psm 6",
+                        timeout=min(OCR_PAGE_TIMEOUT_SECONDS, remaining_seconds),
+                    )
+                except pytesseract.TesseractNotFoundError as error:
+                    raise PDFSupportError(
+                        "OCR is unavailable because the Tesseract engine is not installed."
+                    ) from error
+                except pytesseract.TesseractError as error:
+                    raise PDFSupportError("Tesseract could not read this PDF page.") from error
+                except subprocess.TimeoutExpired as error:
+                    raise ValueError(
+                        "OCR took too long. Split the PDF into smaller files and try again."
+                    ) from error
+                except (OSError, RuntimeError, ValueError) as error:
+                    raise PDFSupportError("OCR could not process this PDF page.") from error
+                finally:
+                    if image is not None:
+                        image.close()
+                    if bitmap is not None:
+                        bitmap.close()
+            except ValueError:
+                raise
+            except (RuntimeError, OSError) as error:
+                raise PDFSupportError("OCR could not inspect this PDF page.") from error
+            finally:
+                page.close()
+
+            extracted_pages.append(extracted)
+    finally:
+        document.close()
+
+    return extracted_pages
+
+
+def extract_pdf_text(pdf_data, password=None):
     try:
         from pypdf import PdfReader
     except ImportError as error:
@@ -780,28 +877,55 @@ def extract_pdf_text(pdf_data):
             "PDF support is not installed. Run `python -m pip install -r requirements.txt`."
         ) from error
 
-    from pypdf.errors import PdfReadError
+    from pypdf.errors import FileNotDecryptedError, PdfReadError
 
     try:
         reader = PdfReader(io.BytesIO(pdf_data))
         if reader.is_encrypted:
-            raise ValueError("Password-protected PDFs are not supported.")
+            if password is None:
+                raise PDFPasswordRequiredError
+            if len(password) > MAX_PDF_PASSWORD_LENGTH:
+                raise ValueError(
+                    f"PDF passwords are limited to {MAX_PDF_PASSWORD_LENGTH} characters."
+                )
+            try:
+                decrypted = reader.decrypt(password)
+            except FileNotDecryptedError as error:
+                raise PDFPasswordError from error
+            if not decrypted:
+                raise PDFPasswordError
         if len(reader.pages) > MAX_PDF_PAGES:
             raise ValueError(f"PDFs are limited to {MAX_PDF_PAGES} pages.")
         page_text = []
+        ocr_page_indexes = []
         total_bytes = 0
-        for page in reader.pages:
+        for page_index, page in enumerate(reader.pages):
             extracted = page.extract_text() or ""
             total_bytes += len(extracted.encode("utf-8"))
             if total_bytes > MAX_EXTRACTED_TEXT_BYTES:
                 raise ValueError("Extracted PDF text exceeds the 16 MB limit.")
+            if not extracted.strip():
+                ocr_page_indexes.append(page_index)
             page_text.append(extracted)
+
+        if ocr_page_indexes:
+            if len(ocr_page_indexes) > MAX_OCR_PAGES:
+                raise ValueError(
+                    f"OCR is limited to {MAX_OCR_PAGES} pages that need recognition per PDF."
+                )
+            recognized_pages = _ocr_pdf_pages(pdf_data, ocr_page_indexes)
+            for page_index, extracted in zip(ocr_page_indexes, recognized_pages):
+                total_bytes += len(extracted.encode("utf-8"))
+                if total_bytes > MAX_EXTRACTED_TEXT_BYTES:
+                    raise ValueError("Extracted PDF text exceeds the 16 MB limit.")
+                page_text[page_index] = extracted
+
         text = "\n\n".join(page_text).strip()
-    except (PdfReadError, OSError) as error:
+    except (FileNotDecryptedError, PdfReadError, OSError) as error:
         raise ValueError(f"Could not read this PDF: {error}") from error
     if not text:
         raise ValueError(
-            "This PDF has no selectable text. Scanned PDFs need OCR, which is not enabled yet."
+            "No readable text was found. The PDF may be blank or its text may be unclear."
         )
     return text, len(reader.pages)
 

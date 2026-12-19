@@ -74,6 +74,15 @@ when `GEMINI_EMBEDDINGS_ENABLED` is true and its key is configured. If both
 embedding providers are enabled, chunks are sent to both and both providers'
 free-tier quotas apply.
 
+PDF imports support selectable text, password-protected files, and English OCR
+for pages without selectable text. Passwords are sent only to this app in a
+request header, used for that import, and not saved or sent to AI providers.
+The browser allows three password attempts per import; the existing account
+PDF-import quota also applies. OCR is local (Tesseract plus PDFium), not a
+paid OCR API. It is limited to 20 pages requiring OCR and 30 seconds per PDF.
+Docker installs Tesseract automatically. For a non-Docker local setup, install
+Tesseract OCR separately and make its executable available on `PATH`.
+
 ## Run Stillpoint locally
 
 Install the dependencies and start the app:
@@ -174,5 +183,7 @@ deployment must remain a single instance. Before scaling out, add a shared
 rate-limit store or edge rate limiting and independently verify the host's
 network protections.
 
-Scanned/image-only and password-protected PDFs are not supported. OCR is not
-implemented.
+PDFs remain limited to 20 MB and 500 pages. OCR handles English text on pages
+without a selectable text layer; it does not guarantee accurate recognition of
+poor-quality images, handwriting, or other languages. Documents are stored as
+extracted text, not as the original PDF.

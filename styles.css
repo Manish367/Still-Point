@@ -673,3 +673,85 @@ body.light-theme select:focus-visible,
 body.light-theme textarea:focus-visible {
   outline-color: var(--accent-deep);
 }
+
+.pdf-password-modal {
+  text-align: left;
+}
+
+.pdf-password-modal .modal-symbol {
+  margin-left: 0;
+}
+
+.pdf-password-modal .eyebrow,
+.pdf-password-modal h2 {
+  text-align: left;
+}
+
+.pdf-password-modal #pdfPasswordCopy {
+  margin-left: 0;
+  margin-right: 0;
+  max-width: none;
+}
+
+.pdf-password-modal label {
+  display: block;
+  margin-top: 16px;
+  color: var(--text-soft);
+  font-size: 10px;
+}
+
+.pdf-password-input {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 7px;
+  padding: 11px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .035);
+  color: var(--text);
+  font: inherit;
+}
+
+.pdf-password-input:focus-visible {
+  outline: 2px solid rgba(168, 156, 219, .7);
+  outline-offset: 2px;
+}
+
+.pdf-password-modal #pdfPasswordCopy,
+.pdf-password-modal .pdf-password-note {
+  color: var(--muted);
+}
+
+.pdf-password-modal .pdf-password-note {
+  margin: 8px 0 0;
+  max-width: none;
+  font-size: 9px;
+}
+
+.pdf-password-submit {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 18px;
+  padding: 11px 14px;
+  border: 1px solid rgba(197, 183, 255, .24);
+  border-radius: 9px;
+  background: rgba(197, 183, 255, .1);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pdf-password-submit:hover {
+  background: rgba(197, 183, 255, .16);
+}
+
+.pdf-password-modal .modal-cancel {
+  width: 100%;
+}
+
+body.light-theme .pdf-password-input {
+  background: rgba(30, 34, 29, .035);
+}

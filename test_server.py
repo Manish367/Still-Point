@@ -561,8 +561,80 @@ class PDFTests(unittest.TestCase):
         pdf = io.BytesIO()
         writer.write(pdf)
 
-        with self.assertRaisesRegex(ValueError, "no selectable text"):
-            server.extract_pdf_text(pdf.getvalue())
+        with patch("server._ocr_pdf_pages", return_value=[""]):
+            with self.assertRaisesRegex(ValueError, "No readable text"):
+                server.extract_pdf_text(pdf.getvalue())
+
+    def test_scanned_pages_are_ocr_processed(self):
+        writer = PdfWriter()
+        writer.add_blank_page(width=72, height=72)
+        pdf = io.BytesIO()
+        writer.write(pdf)
+        pdf_data = pdf.getvalue()
+
+        with patch(
+            "pytesseract.image_to_string",
+            return_value="Text recovered from a scan.",
+        ) as ocr:
+            text, pages = server.extract_pdf_text(pdf_data)
+
+        self.assertEqual(pages, 1)
+        self.assertEqual(text, "Text recovered from a scan.")
+        ocr.assert_called_once()
+        self.assertEqual(ocr.call_args.kwargs["lang"], "eng")
+
+    def test_encrypted_pdf_requires_password_and_rejects_wrong_password(self):
+        writer = PdfWriter()
+        writer.append(io.BytesIO(make_text_pdf()))
+        writer.encrypt("pdf-secret")
+        pdf = io.BytesIO()
+        writer.write(pdf)
+        pdf_data = pdf.getvalue()
+
+        with self.assertRaises(server.PDFPasswordRequiredError):
+            server.extract_pdf_text(pdf_data)
+        with self.assertRaises(server.PDFPasswordError):
+            server.extract_pdf_text(pdf_data, password="incorrect")
+
+        text, pages = server.extract_pdf_text(pdf_data, password="pdf-secret")
+
+        self.assertEqual(pages, 1)
+        self.assertIn("Stillpoint PDF sample text.", text)
+
+    def test_ocr_page_limit_is_enforced_before_rendering(self):
+        writer = PdfWriter()
+        for _ in range(server.MAX_OCR_PAGES + 1):
+            writer.add_blank_page(width=72, height=72)
+        pdf = io.BytesIO()
+        writer.write(pdf)
+
+        with patch("server._ocr_pdf_pages") as ocr_pages:
+            with self.assertRaisesRegex(ValueError, "limited to"):
+                server.extract_pdf_text(pdf.getvalue())
+
+        ocr_pages.assert_not_called()
+
+    def test_ocr_rejects_oversized_page_before_rendering(self):
+        class FakePage:
+            def get_size(self):
+                return 100_000, 100_000
+
+            def render(self, **kwargs):
+                raise AssertionError("Oversized pages must not be rendered")
+
+            def close(self):
+                pass
+
+        class FakeDocument:
+            def get_page(self, page_index):
+                return FakePage()
+
+            def close(self):
+                pass
+
+        with patch("pypdfium2.PdfDocument", return_value=FakeDocument()):
+            with self.assertRaisesRegex(ValueError, "too large to OCR safely"):
+                server._ocr_pdf_pages(b"pdf", [0])
 
 
 if __name__ == "__main__":

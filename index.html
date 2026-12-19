@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#111312" />
     <title>Stillpoint — your knowledge, in focus</title>
-    <link rel="stylesheet" href="styles.css?v=6" />
+    <link rel="stylesheet" href="styles.css?v=7" />
   </head>
   <body>
     <div class="ambient ambient-one"></div>
@@ -243,6 +243,19 @@
     </div>
     <div class="context-menu glass" id="contextMenu" role="menu"></div>
     <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+    <div class="modal-layer" id="pdfPasswordLayer" aria-hidden="true">
+      <form class="confirm-modal glass pdf-password-modal" id="pdfPasswordForm" role="dialog" aria-modal="true" aria-labelledby="pdfPasswordTitle">
+        <button class="icon-button modal-close" id="pdfPasswordClose" type="button" aria-label="Close dialog">×</button>
+        <div class="modal-symbol">⌑</div><div class="eyebrow">PRIVATE DOCUMENT</div>
+        <h2 id="pdfPasswordTitle">Unlock this PDF.</h2>
+        <p id="pdfPasswordCopy">Enter this document's password to import it.</p>
+        <label for="pdfPasswordInput">PDF password</label>
+        <input class="pdf-password-input" id="pdfPasswordInput" type="password" maxlength="256" autocomplete="off" />
+        <p class="pdf-password-note">The password is used only for this import and is not saved.</p>
+        <button class="pdf-password-submit" type="submit">Unlock and import <span>↗</span></button>
+        <button class="modal-cancel" id="pdfPasswordCancel" type="button">Cancel import</button>
+      </form>
+    </div>
     <div class="modal-layer" id="modalLayer" aria-hidden="true">
       <div class="confirm-modal glass" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
         <button class="icon-button modal-close" id="modalClose" aria-label="Close dialog">×</button>
@@ -252,6 +265,6 @@
         <button class="modal-cancel" id="modalCancel">Keep my history</button>
       </div>
     </div>
-    <script src="app.js?v=9"></script>
+    <script src="app.js?v=10"></script>
   </body>
 </html>

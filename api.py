@@ -463,6 +463,17 @@ async def pdf_text(request: Request, filename: str = "document.pdf"):
             status_code=429,
             content={"error": "Too many PDF imports. Try again later."},
         )
+    password = request.headers.get("x-pdf-password")
+    if password is not None and len(password) > core.MAX_PDF_PASSWORD_LENGTH:
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": (
+                    "PDF passwords are limited to "
+                    f"{core.MAX_PDF_PASSWORD_LENGTH} characters."
+                )
+            },
+        )
     pdf_too_large_message = "PDF must be between 1 byte and 20 MB."
     body, error_response = await read_limited_body(
         request,
@@ -484,7 +495,27 @@ async def pdf_text(request: Request, filename: str = "document.pdf"):
         )
 
     try:
-        text, pages = await run_in_threadpool(core.extract_pdf_text, body)
+        text, pages = await run_in_threadpool(
+            core.extract_pdf_text,
+            body,
+            password=password,
+        )
+    except core.PDFPasswordRequiredError:
+        return JSONResponse(
+            status_code=401,
+            content={
+                "error": "This PDF needs a password to unlock.",
+                "code": "pdf_password_required",
+            },
+        )
+    except core.PDFPasswordError:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": "That PDF password is incorrect.",
+                "code": "pdf_password_incorrect",
+            },
+        )
     except core.PDFSupportError as error:
         return JSONResponse(status_code=503, content={"error": str(error)})
     except ValueError as error:

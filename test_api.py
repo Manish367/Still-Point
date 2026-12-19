@@ -331,6 +331,43 @@ class FastAPITests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 400)
 
+    def test_pdf_endpoint_requests_password_without_revealing_it(self):
+        with patch(
+            "api.core.extract_pdf_text",
+            side_effect=core.PDFPasswordRequiredError,
+        ) as extract_pdf_text:
+            response = self.client.post(
+                "/api/pdf-text?filename=private.pdf",
+                content=b"%PDF",
+                headers={"Content-Type": "application/pdf"},
+            )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json()["code"], "pdf_password_required")
+        extract_pdf_text.assert_called_once_with(b"%PDF", password=None)
+
+    def test_pdf_endpoint_passes_password_only_in_request_header(self):
+        with patch(
+            "api.core.extract_pdf_text",
+            return_value=("PDF text", 1),
+        ) as extract_pdf_text:
+            response = self.client.post(
+                "/api/pdf-text?filename=private.pdf",
+                content=b"%PDF",
+                headers={
+                    "Content-Type": "application/pdf",
+                    "X-PDF-Password": "private-secret",
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["text"], "PDF text")
+        self.assertNotIn("private-secret", str(response.request.url))
+        extract_pdf_text.assert_called_once_with(
+            b"%PDF",
+            password="private-secret",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
