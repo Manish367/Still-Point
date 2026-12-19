@@ -32,6 +32,7 @@
   let holdActive = false;
   let pendingAction = null;
   let pdfPasswordDialogResolve = null;
+  let decodeTimer = null;
   let swipeStart = null;
 
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -1051,6 +1052,12 @@
     currentUser = null;
     sqliteAvailable = false;
     state = structuredCopy(emptyState);
+    if (decodeTimer) {
+      window.clearTimeout(decodeTimer);
+      decodeTimer = null;
+    }
+    $("#decodeHeading").textContent = "there.";
+    $("#accountName").textContent = "";
     $("#sendButton").disabled = false;
     $("#sendButton").classList.remove("loading");
     showAuthGate("login", message);
@@ -1112,6 +1119,8 @@
     state = await loadState();
     currentUser = user;
     $("#accountName").textContent = user.username;
+    const greetingName = user.username ? `${user.username}.` : "there.";
+    $("#decodeHeading").textContent = greetingName;
     $("#appShell").hidden = false;
     $("#authGate").hidden = true;
     $("#messageArea").innerHTML = initialWelcome();
@@ -1127,7 +1136,7 @@
     renderSources();
     renderLibrary();
     updateFilterIndicator();
-    decodeHeading();
+    decodeHeading(greetingName);
     showView("ask");
     const conversation = getActiveConversation();
     if (conversation) renderConversation(conversation);
@@ -1158,9 +1167,14 @@
     }
   }
 
-  function decodeHeading() {
+  function decodeHeading(targetText) {
     const heading = $("#decodeHeading");
-    const finalText = heading.textContent;
+    const finalText = typeof targetText === "string" && targetText ? targetText : heading.textContent;
+    if (decodeTimer) {
+      window.clearTimeout(decodeTimer);
+      decodeTimer = null;
+    }
+    heading.textContent = finalText;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     let frame = 0;
@@ -1172,10 +1186,13 @@
         return alphabet[Math.floor(Math.random() * alphabet.length)];
       }).join("");
       frame += 1;
-      if (frame <= totalFrames) window.setTimeout(step, 28);
-      else heading.textContent = finalText;
+      if (frame <= totalFrames) decodeTimer = window.setTimeout(step, 28);
+      else {
+        heading.textContent = finalText;
+        decodeTimer = null;
+      }
     };
-    window.setTimeout(step, 220);
+    decodeTimer = window.setTimeout(step, 220);
   }
 
   init().catch((error) => {
